@@ -1,0 +1,16 @@
+# profiles.yml
+# ATENÇÃO: nunca commitar com senha real em projetos públicos.
+# Em produção: substituir password por {{ env_var('DBT_PG_PASSWORD') }}
+
+dbt_vendas:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: localhost
+      user: postgres
+      password: admin
+      port: 5432
+      dbname: vendas_db
+      schema: public
+      threads: 1

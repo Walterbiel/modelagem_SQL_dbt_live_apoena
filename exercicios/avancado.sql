@@ -1,0 +1,89 @@
+-- ============================================
+-- Exercícios — Avançado
+-- Modelagem de Dados com SQL e DBT
+-- ============================================
+-- Casos de uso reais: múltiplos joins, subqueries,
+-- window functions e análises cruzadas no Star Schema.
+-- ============================================
+
+
+-- ─────────────────────────────────────────
+-- Exercício 1
+-- ─────────────────────────────────────────
+-- Contexto: a liderança quer um relatório completo de performance
+--           cruzando vendedor, categoria de produto e trimestre.
+-- Tarefa: gere uma análise com:
+--   - nome do vendedor e região
+--   - categoria do produto
+--   - trimestre e ano
+--   - receita total e quantidade de unidades
+--   - participação percentual da receita do vendedor no total geral
+-- Ignore pedidos cancelados. Ordene por receita decrescente.
+
+-- SEU CÓDIGO AQUI:
+
+
+-- GABARITO:
+-- with base as (
+--     select
+--         dv.nome_vendedor,
+--         dv.regiao,
+--         dp.nome_categoria,
+--         dd.trimestre,
+--         dd.ano,
+--         sum(f.valor_total_item)  as receita_total,
+--         sum(f.quantidade)        as unidades
+--     from olap.fct_pedidos f
+--     join olap.dim_vendedor dv on f.sk_vendedor = dv.sk_vendedor
+--     join olap.dim_produto  dp on f.sk_produto  = dp.sk_produto
+--     join olap.dim_data     dd on f.sk_data     = dd.sk_data
+--     where f.status != 'CANCELADO'
+--     group by 1, 2, 3, 4, 5
+-- )
+-- select
+--     *,
+--     round(
+--         receita_total / sum(receita_total) over () * 100, 2
+--     ) as pct_receita_total
+-- from base
+-- order by receita_total desc;
+
+
+-- ─────────────────────────────────────────
+-- Exercício 2 — DBT Challenge
+-- ─────────────────────────────────────────
+-- Contexto: você quer criar um novo modelo no projeto DBT.
+-- Tarefa: crie um novo arquivo em dbt_vendas/models/olap/ chamado
+--         'rpt_receita_mensal.sql' que gere o relatório abaixo:
+--
+--   Colunas:
+--   - ano, mes, nome_mes
+--   - receita_total
+--   - unidades_vendidas
+--   - ticket_medio (receita_total / count de pedidos distintos)
+--
+--   Requisitos:
+--   - Usar {{ ref() }} para apontar para fct_pedidos e dim_data
+--   - Excluir pedidos cancelados
+--   - Materializar como table no schema olap
+--
+-- Depois de criar o arquivo, rode:
+--   dbt run --select rpt_receita_mensal
+--   dbt test --select rpt_receita_mensal
+
+-- GABARITO (conteúdo do arquivo rpt_receita_mensal.sql):
+--
+-- {{ config(materialized='table', schema='olap') }}
+--
+-- select
+--     dd.ano,
+--     dd.mes,
+--     dd.nome_mes,
+--     sum(f.valor_total_item)                                    as receita_total,
+--     sum(f.quantidade)                                          as unidades_vendidas,
+--     round(sum(f.valor_total_item) / count(distinct f.sk_pedido), 2) as ticket_medio
+-- from {{ ref('fct_pedidos') }} f
+-- join {{ ref('dim_data') }}    dd on f.sk_data = dd.sk_data
+-- where f.status != 'CANCELADO'
+-- group by dd.ano, dd.mes, dd.nome_mes
+-- order by dd.ano, dd.mes;
